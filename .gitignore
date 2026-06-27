@@ -15,6 +15,11 @@ pnpm-debug.log*
 .env
 .env.*
 
+# Python backend
+backend/.venv/
+backend/**/__pycache__/
+backend/**/*.pyc
+
 # OS files
 .DS_Store
 Thumbs.db

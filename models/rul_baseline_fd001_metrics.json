@@ -1,0 +1,29 @@
+{
+  "model": "HistGradientBoostingRegressor baseline",
+  "dataset": "FD001",
+  "window_size": 30,
+  "features": 14,
+  "train_windows": 16138,
+  "val_windows": 4493,
+  "test_windows": 100,
+  "val_rmse": 14.607,
+  "val_nasa_score": 14469.2559,
+  "test_rmse": 13.6531,
+  "test_nasa_score": 334.6071,
+  "sensor_names": [
+    "s2",
+    "s3",
+    "s4",
+    "s7",
+    "s8",
+    "s9",
+    "s11",
+    "s12",
+    "s13",
+    "s14",
+    "s15",
+    "s17",
+    "s20",
+    "s21"
+  ]
+}
