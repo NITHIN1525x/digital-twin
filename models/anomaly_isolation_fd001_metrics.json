@@ -1,0 +1,15 @@
+{
+  "model": "IsolationForest baseline",
+  "dataset": "FD001",
+  "healthy_rul_min": 100.0,
+  "healthy_windows": 10631,
+  "test_windows": 100,
+  "raw_score_q50": 0.0,
+  "raw_score_q95": 6e-06,
+  "raw_score_q99": 0.027196,
+  "raw_threshold": 0.013598,
+  "test_score_mean": 0.1031,
+  "test_score_p95": 0.6,
+  "degraded_detection_rate_at_0.18": 0.64,
+  "normal_false_positive_rate_at_0.18": 0.0267
+}

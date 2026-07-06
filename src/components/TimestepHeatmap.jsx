@@ -40,7 +40,7 @@ export default function TimestepHeatmap({ heatmap }) {
           ))}
           {/* Data rows */}
           {heatmap.map((row, t) => (
-            <>
+            <div key={`row-${t}`} style={{ display: 'contents' }}>
               <div key={`t${t}`} style={{ fontSize: 8, color: '#3d5a70', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: 4, fontFamily: 'monospace' }}>
                 {t + 1}
               </div>
@@ -52,7 +52,7 @@ export default function TimestepHeatmap({ heatmap }) {
                   opacity: 0.85 + val * 0.15,
                 }} title={`T${t+1} ${SENSOR_NAMES[s]}: ${val.toFixed(3)}`} />
               ))}
-            </>
+            </div>
           ))}
         </div>
         {/* Legend */}

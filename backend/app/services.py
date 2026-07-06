@@ -3,7 +3,15 @@ from __future__ import annotations
 import math
 from statistics import mean
 
-from .model_registry import predict_rul_with_model
+import numpy as np
+
+from .cmapss import FD001_ACTIVE_SENSORS
+from .model_registry import (
+    load_anomaly_bundle,
+    predict_rul_from_array,
+    predict_rul_with_model,
+    sensor_window_to_array,
+)
 from .simulation import SENSOR_NAMES, SENSOR_RANGES
 
 
@@ -40,6 +48,17 @@ def predict_rul(window: list[dict[str, float]]) -> tuple[float, float]:
 
 
 def predict_anomaly(window: list[dict[str, float]]) -> float:
+    model_bundle = load_anomaly_bundle()
+    if model_bundle is not None:
+        values = sensor_window_to_array(window).reshape(1, -1)
+        model = model_bundle["model"]
+        calibration = model_bundle["calibration"]
+        raw_score = float(max(0.0, -model.decision_function(values)[0]))
+        raw_threshold = float(calibration.get("raw_threshold", 1.0))
+        denom = max(raw_threshold, 1e-6)
+        score = ANOMALY_THRESHOLD * (raw_score / denom)
+        return round(max(0.0, min(0.6, score)), 4)
+
     latest = _latest(window)
     deviations = [_sensor_deviation(sensor, latest.get(sensor, 0.0)) for sensor in SENSOR_NAMES]
     trend = 0.0
@@ -63,6 +82,22 @@ def predict_risk(rul_mean: float, anomaly_score: float) -> float:
 
 
 def explain_importance(window: list[dict[str, float]]) -> dict[str, float]:
+    values = sensor_window_to_array(window)
+    baseline_pred = predict_rul_from_array(values)
+    if baseline_pred is not None:
+        impacts: dict[str, float] = {}
+        epsilon = 0.04
+        for sensor_index, sensor in enumerate(FD001_ACTIVE_SENSORS):
+            perturbed = values.copy()
+            perturbed[:, sensor_index] = np.clip(perturbed[:, sensor_index] + epsilon, 0.0, 1.0)
+            perturbed_pred = predict_rul_from_array(perturbed)
+            if perturbed_pred is None:
+                impacts[sensor] = 0.002
+            else:
+                impacts[sensor] = abs(perturbed_pred - baseline_pred) + 0.002
+        total = sum(impacts.values()) or 1.0
+        return {sensor: round(value / total, 4) for sensor, value in impacts.items()}
+
     latest = _latest(window)
     raw = {sensor: _sensor_deviation(sensor, latest.get(sensor, 0.0)) + 0.002 for sensor in SENSOR_NAMES}
     total = sum(raw.values()) or 1.0
@@ -75,10 +110,14 @@ def timestep_heatmap(window: list[dict[str, float]]) -> list[list[float]]:
         baseline = {sensor: (SENSOR_RANGES[sensor][0] + SENSOR_RANGES[sensor][1]) / 2 for sensor in SENSOR_NAMES}
         padded = [baseline for _ in range(30 - len(padded))] + padded
 
+    sensor_weights = explain_importance(window)
     rows: list[list[float]] = []
     for index, row in enumerate(padded):
         time_weight = (index + 1) / 30
-        values = [_sensor_deviation(sensor, row.get(sensor, 0.0)) * time_weight for sensor in SENSOR_NAMES]
+        values = [
+            _sensor_deviation(sensor, row.get(sensor, 0.0)) * sensor_weights.get(sensor, 0.0) * time_weight
+            for sensor in SENSOR_NAMES
+        ]
         peak = max(values) or 1.0
         rows.append([round(value / peak, 3) for value in values])
     return rows

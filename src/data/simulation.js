@@ -5,9 +5,9 @@ export const SENSOR_NAMES = [
 ];
 
 export const SENSOR_LABELS = {
-  s2:  'Fan Inlet Temp (Â°R)',
-  s3:  'LPC Outlet Temp (Â°R)',
-  s4:  'HPC Outlet Temp (Â°R)',
+  s2:  'Fan Inlet Temp (deg R)',
+  s3:  'LPC Outlet Temp (deg R)',
+  s4:  'HPC Outlet Temp (deg R)',
   s7:  'HPC Outlet Pressure (psia)',
   s8:  'Fan Speed (rpm)',
   s9:  'Core Speed (rpm)',

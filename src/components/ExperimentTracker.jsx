@@ -11,8 +11,8 @@ export default function ExperimentTracker({ experiments = [], federatedResults }
   return (
     <div className="panel experiment-panel">
       <div className="panel-title">
-        <span className="panel-icon">ðŸ“Š</span>
-        MLflow Experiment Tracker â€” C-MAPSS FD001 Benchmarking
+        <span className="panel-icon">Experiments</span>
+        MLflow Experiment Tracker - C-MAPSS FD001 Benchmarking
       </div>
 
       {/* Run Table */}
@@ -22,8 +22,8 @@ export default function ExperimentTracker({ experiments = [], federatedResults }
             <tr>
               <th>Run ID</th>
               <th>Model</th>
-              <th>Val RMSE â†“</th>
-              <th>NASA Score â†“</th>
+              <th>Val RMSE ↓</th>
+              <th>NASA Score ↓</th>
               <th>Train Loss</th>
               <th>LR</th>
               <th>Window</th>
@@ -45,14 +45,14 @@ export default function ExperimentTracker({ experiments = [], federatedResults }
                     {run.nasaScore.toFixed(1)}
                   </td>
                   <td style={{ fontFamily: 'monospace', color: '#6b8aaa', fontSize: 11 }}>
-                    {run.trainLoss !== null ? run.trainLoss?.toFixed(4) : 'â€”'}
+                    {run.trainLoss !== null ? run.trainLoss?.toFixed(4) : '-'}
                   </td>
                   <td style={{ fontFamily: 'monospace', color: '#6b8aaa', fontSize: 11 }}>
-                    {run.lr !== null ? run.lr?.toExponential(0) : 'â€”'}
+                    {run.lr !== null ? run.lr?.toExponential(0) : '-'}
                   </td>
                   <td style={{ fontFamily: 'monospace', color: '#6b8aaa', fontSize: 11 }}>{run.window}</td>
                   <td>
-                    {isBest ? <span className="badge badge-best">â˜… BEST</span>
+                    {isBest ? <span className="badge badge-best">★ BEST</span>
                       : isSOTA ? <span className="badge badge-sota">SOTA</span>
                       : <span className="badge badge-done">DONE</span>}
                   </td>
@@ -66,18 +66,18 @@ export default function ExperimentTracker({ experiments = [], federatedResults }
       {/* RMSE Benchmark Chart */}
       <div className="exp-charts">
         <div className="exp-chart-block">
-          <div className="exp-chart-title">RMSE Comparison (â†“ better)</div>
+          <div className="exp-chart-title">RMSE Comparison (↓ better)</div>
           <SimpleBars data={benchData} valueKey="rmse" max={22} />
         </div>
         <div className="exp-chart-block">
-          <div className="exp-chart-title">NASA Asymmetric Score (â†“ better)</div>
+          <div className="exp-chart-title">NASA Asymmetric Score (↓ better)</div>
           <SimpleBars data={benchData} valueKey="nasaScore" max={450} />
         </div>
       </div>
 
       {/* Federated vs Centralized info */}
       <div className="fed-info">
-        <div className="fed-info-title">â›“ Federated Learning (FedAvg) â€” {results.federated.clients} Clients (FD001 + FD002 + FD004)</div>
+        <div className="fed-info-title">Federated Learning (FedAvg) - {results.federated.clients} Clients (FD001 + FD002 + FD004)</div>
         <div className="fed-info-grid">
           <div className="fed-stat">
             <span>Centralized RMSE</span>

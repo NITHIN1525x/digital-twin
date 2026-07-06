@@ -1,6 +1,6 @@
 import { SENSOR_LABELS, SENSOR_NAMES } from '../data/simulation';
 
-export default function ImportanceChart({ importance, title = 'Integrated Gradients â€” Sensor Importance' }) {
+export default function ImportanceChart({ importance, title = 'Integrated Gradients - Sensor Importance' }) {
   const data = SENSOR_NAMES
     .map(s => ({ sensor: s, importance: importance[s] ?? 0, label: SENSOR_LABELS[s] ?? s }))
     .sort((a, b) => b.importance - a.importance);
@@ -17,7 +17,7 @@ export default function ImportanceChart({ importance, title = 'Integrated Gradie
   return (
     <div className="panel">
       <div className="panel-title">
-        <span className="panel-icon">ðŸ§¬</span>
+        <span className="panel-icon">XAI</span>
         {title}
       </div>
       <div style={{ height: 200, display: 'flex', flexDirection: 'column', gap: 3 }}>

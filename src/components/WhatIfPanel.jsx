@@ -37,8 +37,8 @@ export default function WhatIfPanel({ baseSensors, cycle, maxCycles, onUpdate })
   return (
     <div className="panel whatif-panel">
       <div className="panel-title">
-        <span className="panel-icon">ðŸ”¬</span>
-        What-If Simulation â€” Modify Sensor Values
+        <span className="panel-icon">What-If</span>
+        What-If Simulation - Modify Sensor Values
         <button className="whatif-reset" onClick={reset}>Reset All</button>
       </div>
 

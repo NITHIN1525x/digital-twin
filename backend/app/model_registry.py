@@ -23,7 +23,7 @@ def default_scaler_path() -> Path:
 
 
 @lru_cache(maxsize=1)
-def load_rul_model() -> dict | None:
+def load_rul_bundle() -> dict | None:
     model_path = default_model_path()
     if not model_path.exists():
         return None
@@ -61,14 +61,44 @@ def sensor_window_to_array(window: list[dict[str, float]]) -> np.ndarray:
     return values
 
 
+def predict_rul_from_array(values: np.ndarray) -> float | None:
+    bundle = load_rul_bundle()
+    if bundle is None:
+        return None
+    model = bundle["model"]
+    x = values.reshape(1, -1)
+    prediction = float(model.predict(x)[0])
+    return max(0.0, min(125.0, prediction))
+
+
 def predict_rul_with_model(window: list[dict[str, float]]) -> tuple[float, float] | None:
-    bundle = load_rul_model()
+    bundle = load_rul_bundle()
     if bundle is None:
         return None
 
-    model = bundle["model"]
-    x = sensor_window_to_array(window).reshape(1, -1)
-    prediction = float(model.predict(x)[0])
-    prediction = max(0.0, min(125.0, prediction))
+    values = sensor_window_to_array(window)
+    prediction = predict_rul_from_array(values)
+    if prediction is None:
+        return None
     rmse_value = float(bundle.get("metrics", {}).get("val_rmse", 10.0))
     return round(prediction, 2), round(rmse_value, 2)
+
+
+def default_anomaly_model_path() -> Path:
+    return project_root() / "models" / "anomaly_isolation_fd001.joblib"
+
+
+def default_rul_metrics_path() -> Path:
+    return project_root() / "models" / "rul_baseline_fd001_metrics.json"
+
+
+def default_anomaly_metrics_path() -> Path:
+    return project_root() / "models" / "anomaly_isolation_fd001_metrics.json"
+
+
+@lru_cache(maxsize=1)
+def load_anomaly_bundle() -> dict | None:
+    model_path = default_anomaly_model_path()
+    if not model_path.exists():
+        return None
+    return joblib.load(model_path)

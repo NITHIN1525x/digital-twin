@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import EngineVisualization from './components/EngineVisualization';
 import RULGauge from './components/RULGauge';
 import SensorChart from './components/SensorChart';
@@ -96,6 +96,7 @@ export default function App() {
   const [isBackendOnline, setIsBackendOnline] = useState(false);
   const [isLoadingPrediction, setIsLoadingPrediction] = useState(false);
   const [sensorWindow, setSensorWindow] = useState([]);
+  const sensorWindowRef = useRef([]);
   const [experiments, setExperiments] = useState(FALLBACK_EXPERIMENT_RUNS);
   const [federatedResults, setFederatedResults] = useState(FALLBACK_FEDERATED_RESULTS);
   const [maxCycles, setMaxCycles] = useState(DEFAULT_MAX_CYCLES);
@@ -136,8 +137,9 @@ export default function App() {
       return next;
     });
 
-    const previousWindow = [...sensorWindow, reading].slice(-30);
+    const previousWindow = [...sensorWindowRef.current, reading].slice(-30);
     const apiWindow = padWindow(previousWindow);
+    sensorWindowRef.current = previousWindow;
     setSensorWindow(previousWindow);
 
     // MC Dropout — simulate 50 forward passes
@@ -180,16 +182,19 @@ export default function App() {
       const importance = importanceResult?.importance ?? fallbackImportance;
       const nextHeatmap = heatmapResult?.heatmap ?? zeroHeatmap();
       applyPrediction(rul, uncertainty, anomaly, prob, importance, nextHeatmap);
+    }).catch(() => {
+      applyPrediction(fallbackRul, 5, 0.05, 0.1, fallbackImportance, zeroHeatmap());
     }).finally(() => {
       setIsLoadingPrediction(false);
     });
-  }, [isBackendOnline, maxCycles, mcDropoutActive, sensorWindow]);
+  }, [isBackendOnline, maxCycles, mcDropoutActive]);
 
   const resetStream = useCallback(() => {
     resetBackendStream();
     setCycleIndex(0);
     setSensorHistory({});
     setCurrentReading(null);
+    sensorWindowRef.current = [];
     setSensorWindow([]);
   }, [resetBackendStream]);
 
@@ -198,13 +203,14 @@ export default function App() {
     stopStream();
     setCycleIndex(0);
     setSensorHistory({});
+    sensorWindowRef.current = [];
     setSensorWindow([]);
     const loadInitial = async () => {
       const reading = isBackendOnline ? await fetchInitialReading(selectedEngine) : null;
       processReading(reading ?? makeNominalReading());
     };
     loadInitial();
-  }, [selectedEngine, isBackendOnline]);
+  }, [selectedEngine, isBackendOnline, processReading, stopStream]);
 
   useEffect(() => {
     const checkHealth = async () => {
