@@ -19,6 +19,8 @@ ALL_COLUMNS = INDEX_COLUMNS + SETTING_COLUMNS + SENSOR_COLUMNS
 
 FD001_DROPPED_SENSORS = ["s1", "s5", "s6", "s10", "s16", "s18", "s19"]
 FD001_ACTIVE_SENSORS = [sensor for sensor in SENSOR_COLUMNS if sensor not in FD001_DROPPED_SENSORS]
+DATASETS = ["FD001", "FD002", "FD003", "FD004"]
+MULTI_CONDITION_DATASETS = {"FD002", "FD004"}
 
 
 def read_cmapss_file(path: Path) -> pd.DataFrame:
@@ -81,29 +83,59 @@ def make_test_windows(df: pd.DataFrame, feature_columns: list[str]) -> tuple[np.
     return np.stack(windows), np.asarray(labels, dtype=np.float32), np.asarray(units, dtype=np.int32)
 
 
-def preprocess_fd001(raw_dir: Path, processed_dir: Path) -> dict:
-    train_path = raw_dir / "train_FD001.txt"
-    test_path = raw_dir / "test_FD001.txt"
-    rul_path = raw_dir / "RUL_FD001.txt"
+def detect_near_constant_sensors(train_df: pd.DataFrame, threshold: float = 1e-8) -> list[str]:
+    variances = train_df[SENSOR_COLUMNS].var(axis=0)
+    return [sensor for sensor, variance in variances.items() if float(variance) <= threshold]
+
+
+def feature_columns_for_dataset(dataset: str, train_df: pd.DataFrame) -> tuple[list[str], list[str]]:
+    dataset = dataset.upper()
+    dropped_sensors = FD001_DROPPED_SENSORS if dataset == "FD001" else detect_near_constant_sensors(train_df)
+    active_sensors = [sensor for sensor in SENSOR_COLUMNS if sensor not in dropped_sensors]
+    feature_columns = active_sensors.copy()
+
+    # Multi-condition subsets need operating settings so one scaler/model can
+    # distinguish the operating regime before learning degradation behavior.
+    if dataset in MULTI_CONDITION_DATASETS:
+        feature_columns = SETTING_COLUMNS + feature_columns
+
+    return feature_columns, dropped_sensors
+
+
+def output_prefix(dataset: str) -> str:
+    return dataset.lower()
+
+
+def preprocess_dataset(raw_dir: Path, processed_dir: Path, dataset: str) -> dict:
+    dataset = dataset.upper()
+    if dataset not in DATASETS:
+        raise ValueError(f"Unsupported dataset {dataset}. Expected one of: {', '.join(DATASETS)}")
+
+    train_path = raw_dir / f"train_{dataset}.txt"
+    test_path = raw_dir / f"test_{dataset}.txt"
+    rul_path = raw_dir / f"RUL_{dataset}.txt"
 
     missing = [path for path in [train_path, test_path, rul_path] if not path.exists()]
     if missing:
         missing_names = ", ".join(path.name for path in missing)
-        raise FileNotFoundError(f"Missing C-MAPSS FD001 files: {missing_names}")
+        raise FileNotFoundError(f"Missing C-MAPSS {dataset} files: {missing_names}")
 
     processed_dir.mkdir(parents=True, exist_ok=True)
 
     train_df = add_train_rul(read_cmapss_file(train_path))
     test_df = add_test_rul(read_cmapss_file(test_path), rul_path)
+    feature_columns, dropped_sensors = feature_columns_for_dataset(dataset, train_df)
+    active_sensors = [column for column in feature_columns if column in SENSOR_COLUMNS]
 
     scaler = MinMaxScaler()
-    train_df[FD001_ACTIVE_SENSORS] = scaler.fit_transform(train_df[FD001_ACTIVE_SENSORS])
-    test_df[FD001_ACTIVE_SENSORS] = scaler.transform(test_df[FD001_ACTIVE_SENSORS])
+    train_df[feature_columns] = scaler.fit_transform(train_df[feature_columns])
+    test_df[feature_columns] = scaler.transform(test_df[feature_columns])
 
-    x_train, y_train, train_units = make_train_windows(train_df, FD001_ACTIVE_SENSORS)
-    x_test, y_test, test_units = make_test_windows(test_df, FD001_ACTIVE_SENSORS)
+    x_train, y_train, train_units = make_train_windows(train_df, feature_columns)
+    x_test, y_test, test_units = make_test_windows(test_df, feature_columns)
 
-    output_path = processed_dir / "fd001_windows.npz"
+    prefix = output_prefix(dataset)
+    output_path = processed_dir / f"{prefix}_windows.npz"
     np.savez_compressed(
         output_path,
         X_train=x_train,
@@ -112,25 +144,40 @@ def preprocess_fd001(raw_dir: Path, processed_dir: Path) -> dict:
         X_test=x_test,
         y_test=y_test,
         test_units=test_units,
-        sensor_names=np.asarray(FD001_ACTIVE_SENSORS),
+        sensor_names=np.asarray(active_sensors),
+        feature_names=np.asarray(feature_columns),
     )
 
-    scaler_path = processed_dir / "fd001_minmax_scaler.joblib"
+    scaler_path = processed_dir / f"{prefix}_minmax_scaler.joblib"
     joblib.dump(scaler, scaler_path)
 
     metadata = {
-        "dataset": "FD001",
+        "dataset": dataset,
         "window_size": WINDOW_SIZE,
         "rul_cap": RUL_CAP,
-        "dropped_sensors": FD001_DROPPED_SENSORS,
-        "active_sensors": FD001_ACTIVE_SENSORS,
+        "multi_condition": dataset in MULTI_CONDITION_DATASETS,
+        "dropped_sensors": dropped_sensors,
+        "active_sensors": active_sensors,
+        "feature_columns": feature_columns,
         "train_rows": int(len(train_df)),
         "test_rows": int(len(test_df)),
+        "train_units": int(train_df["unit"].nunique()),
+        "test_units": int(test_df["unit"].nunique()),
         "train_windows": int(len(x_train)),
         "test_windows": int(len(x_test)),
+        "window_shape": list(x_train.shape[1:]),
         "output": str(output_path),
         "scaler": str(scaler_path),
     }
-    metadata_path = processed_dir / "fd001_metadata.json"
+    metadata_path = processed_dir / f"{prefix}_metadata.json"
     metadata_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     return metadata
+
+
+def preprocess_fd001(raw_dir: Path, processed_dir: Path) -> dict:
+    return preprocess_dataset(raw_dir, processed_dir, "FD001")
+
+
+def preprocess_all(raw_dir: Path, processed_dir: Path, datasets: list[str] | None = None) -> list[dict]:
+    selected = datasets or DATASETS
+    return [preprocess_dataset(raw_dir, processed_dir, dataset) for dataset in selected]

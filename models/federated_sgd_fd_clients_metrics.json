@@ -1,0 +1,130 @@
+{
+  "model": "FedAvg SGDRegressor simulation",
+  "clients_per_dataset": 4,
+  "datasets": [
+    {
+      "dataset": "FD001",
+      "fedavg_rmse": 18.32,
+      "fedavg_nasa_score": 464.7146,
+      "clients": [
+        {
+          "client": 1,
+          "train_windows": 5110,
+          "test_rmse": 20.5159,
+          "test_nasa_score": 683.0089
+        },
+        {
+          "client": 2,
+          "train_windows": 4799,
+          "test_rmse": 19.6661,
+          "test_nasa_score": 552.7
+        },
+        {
+          "client": 3,
+          "train_windows": 5250,
+          "test_rmse": 16.4476,
+          "test_nasa_score": 370.0692
+        },
+        {
+          "client": 4,
+          "train_windows": 5472,
+          "test_rmse": 16.8106,
+          "test_nasa_score": 394.1745
+        }
+      ]
+    },
+    {
+      "dataset": "FD002",
+      "fedavg_rmse": 26.8625,
+      "fedavg_nasa_score": 5176.8501,
+      "clients": [
+        {
+          "client": 1,
+          "train_windows": 12983,
+          "test_rmse": 27.9582,
+          "test_nasa_score": 5372.375
+        },
+        {
+          "client": 2,
+          "train_windows": 13875,
+          "test_rmse": 27.3476,
+          "test_nasa_score": 6671.936
+        },
+        {
+          "client": 3,
+          "train_windows": 13554,
+          "test_rmse": 25.8913,
+          "test_nasa_score": 5471.5176
+        },
+        {
+          "client": 4,
+          "train_windows": 13347,
+          "test_rmse": 28.0195,
+          "test_nasa_score": 7961.2935
+        }
+      ]
+    },
+    {
+      "dataset": "FD003",
+      "fedavg_rmse": 19.7196,
+      "fedavg_nasa_score": 1330.1887,
+      "clients": [
+        {
+          "client": 1,
+          "train_windows": 7001,
+          "test_rmse": 21.8572,
+          "test_nasa_score": 2366.218
+        },
+        {
+          "client": 2,
+          "train_windows": 6080,
+          "test_rmse": 19.9257,
+          "test_nasa_score": 725.5402
+        },
+        {
+          "client": 3,
+          "train_windows": 5756,
+          "test_rmse": 19.3164,
+          "test_nasa_score": 1090.7078
+        },
+        {
+          "client": 4,
+          "train_windows": 5883,
+          "test_rmse": 20.71,
+          "test_nasa_score": 1570.2651
+        }
+      ]
+    },
+    {
+      "dataset": "FD004",
+      "fedavg_rmse": 30.034,
+      "fedavg_nasa_score": 21511.668,
+      "clients": [
+        {
+          "client": 1,
+          "train_windows": 16071,
+          "test_rmse": 31.0762,
+          "test_nasa_score": 36495.8398
+        },
+        {
+          "client": 2,
+          "train_windows": 14520,
+          "test_rmse": 29.4296,
+          "test_nasa_score": 16295.2158
+        },
+        {
+          "client": 3,
+          "train_windows": 15935,
+          "test_rmse": 30.7878,
+          "test_nasa_score": 26433.7402
+        },
+        {
+          "client": 4,
+          "train_windows": 14723,
+          "test_rmse": 29.5314,
+          "test_nasa_score": 15573.293
+        }
+      ]
+    }
+  ]
+}

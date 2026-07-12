@@ -7,7 +7,11 @@ import numpy as np
 
 from .cmapss import FD001_ACTIVE_SENSORS
 from .model_registry import (
+    attention_rollout_map,
+    feature_names_for_dataset,
+    integrated_gradients_attribution,
     load_anomaly_bundle,
+    predict_autoencoder_anomaly_score,
     predict_rul_from_array,
     predict_rul_with_model,
     sensor_window_to_array,
@@ -36,8 +40,8 @@ def estimate_degradation(window: list[dict[str, float]]) -> float:
     return max(0.0, min(1.0, mean(deviations) * 2.4 + (1 - recent_weight) * 0.05))
 
 
-def predict_rul(window: list[dict[str, float]]) -> tuple[float, float]:
-    model_prediction = predict_rul_with_model(window)
+def predict_rul(window: list[dict[str, float]], dataset: str = "FD001") -> tuple[float, float]:
+    model_prediction = predict_rul_with_model(window, dataset)
     if model_prediction is not None:
         return model_prediction
 
@@ -47,10 +51,14 @@ def predict_rul(window: list[dict[str, float]]) -> tuple[float, float]:
     return round(rul, 2), round(uncertainty, 2)
 
 
-def predict_anomaly(window: list[dict[str, float]]) -> float:
-    model_bundle = load_anomaly_bundle()
+def predict_anomaly(window: list[dict[str, float]], dataset: str = "FD001") -> float:
+    autoencoder_score = predict_autoencoder_anomaly_score(window, threshold_scale=ANOMALY_THRESHOLD, dataset=dataset)
+    if autoencoder_score is not None:
+        return autoencoder_score
+
+    model_bundle = load_anomaly_bundle(dataset)
     if model_bundle is not None:
-        values = sensor_window_to_array(window).reshape(1, -1)
+        values = sensor_window_to_array(window, dataset).reshape(1, -1)
         model = model_bundle["model"]
         calibration = model_bundle["calibration"]
         raw_score = float(max(0.0, -model.decision_function(values)[0]))
@@ -81,22 +89,30 @@ def predict_risk(rul_mean: float, anomaly_score: float) -> float:
     return round(probability, 4)
 
 
-def explain_importance(window: list[dict[str, float]]) -> dict[str, float]:
-    values = sensor_window_to_array(window)
-    baseline_pred = predict_rul_from_array(values)
+def explain_importance(window: list[dict[str, float]], dataset: str = "FD001") -> dict[str, float]:
+    attribution = integrated_gradients_attribution(window, dataset)
+    if attribution is not None:
+        feature_names = feature_names_for_dataset(dataset)
+        scores = np.abs(attribution).sum(axis=0)
+        total = float(scores.sum()) or 1.0
+        return {feature: round(float(score / total), 4) for feature, score in zip(feature_names, scores)}
+
+    values = sensor_window_to_array(window, dataset)
+    baseline_pred = predict_rul_from_array(values, dataset)
     if baseline_pred is not None:
         impacts: dict[str, float] = {}
         epsilon = 0.04
-        for sensor_index, sensor in enumerate(FD001_ACTIVE_SENSORS):
+        feature_names = feature_names_for_dataset(dataset)
+        for feature_index, feature in enumerate(feature_names):
             perturbed = values.copy()
-            perturbed[:, sensor_index] = np.clip(perturbed[:, sensor_index] + epsilon, 0.0, 1.0)
-            perturbed_pred = predict_rul_from_array(perturbed)
+            perturbed[:, feature_index] = np.clip(perturbed[:, feature_index] + epsilon, 0.0, 1.0)
+            perturbed_pred = predict_rul_from_array(perturbed, dataset)
             if perturbed_pred is None:
-                impacts[sensor] = 0.002
+                impacts[feature] = 0.002
             else:
-                impacts[sensor] = abs(perturbed_pred - baseline_pred) + 0.002
+                impacts[feature] = abs(perturbed_pred - baseline_pred) + 0.002
         total = sum(impacts.values()) or 1.0
-        return {sensor: round(value / total, 4) for sensor, value in impacts.items()}
+        return {feature: round(value / total, 4) for feature, value in impacts.items()}
 
     latest = _latest(window)
     raw = {sensor: _sensor_deviation(sensor, latest.get(sensor, 0.0)) + 0.002 for sensor in SENSOR_NAMES}
@@ -104,13 +120,21 @@ def explain_importance(window: list[dict[str, float]]) -> dict[str, float]:
     return {sensor: round(value / total, 4) for sensor, value in raw.items()}
 
 
-def timestep_heatmap(window: list[dict[str, float]]) -> list[list[float]]:
+def timestep_heatmap(window: list[dict[str, float]], dataset: str = "FD001") -> list[list[float]]:
+    attribution = integrated_gradients_attribution(window, dataset)
+    rollout = attention_rollout_map(window, dataset)
+    if attribution is not None:
+        heatmap = np.abs(attribution)
+        if rollout is not None:
+            heatmap = heatmap * rollout.reshape(-1, 1)
+        peak = float(heatmap.max()) or 1.0
+        return [[round(float(value / peak), 3) for value in row] for row in heatmap]
+
+    sensor_weights = explain_importance(window, dataset)
     padded = list(window)[-30:]
     if len(padded) < 30:
         baseline = {sensor: (SENSOR_RANGES[sensor][0] + SENSOR_RANGES[sensor][1]) / 2 for sensor in SENSOR_NAMES}
         padded = [baseline for _ in range(30 - len(padded))] + padded
-
-    sensor_weights = explain_importance(window)
     rows: list[list[float]] = []
     for index, row in enumerate(padded):
         time_weight = (index + 1) / 30

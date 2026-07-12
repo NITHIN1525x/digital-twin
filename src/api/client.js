@@ -4,9 +4,9 @@ const api = axios.create({
   baseURL: 'http://localhost:8000',
 });
 
-export async function predictRUL(sensorWindow) {
+export async function predictRUL(sensorWindow, dataset = 'FD001') {
   try {
-    const response = await api.post('/predict/rul', { window: sensorWindow });
+    const response = await api.post('/predict/rul', { window: sensorWindow, dataset });
     return response.data;
   } catch (error) {
     console.error('predictRUL failed:', error);
@@ -14,9 +14,9 @@ export async function predictRUL(sensorWindow) {
   }
 }
 
-export async function predictAnomaly(sensorWindow) {
+export async function predictAnomaly(sensorWindow, dataset = 'FD001') {
   try {
-    const response = await api.post('/predict/anomaly', { window: sensorWindow });
+    const response = await api.post('/predict/anomaly', { window: sensorWindow, dataset });
     return response.data;
   } catch (error) {
     console.error('predictAnomaly failed:', error);
@@ -34,9 +34,9 @@ export async function predictRisk(rulMean, anomalyScore) {
   }
 }
 
-export async function explainSensors(sensorWindow) {
+export async function explainSensors(sensorWindow, dataset = 'FD001') {
   try {
-    const response = await api.post('/explain', { window: sensorWindow });
+    const response = await api.post('/explain', { window: sensorWindow, dataset });
     return response.data;
   } catch (error) {
     console.error('explainSensors failed:', error);
@@ -44,9 +44,9 @@ export async function explainSensors(sensorWindow) {
   }
 }
 
-export async function fetchHeatmap(sensorWindow) {
+export async function fetchHeatmap(sensorWindow, dataset = 'FD001') {
   try {
-    const response = await api.post('/explain/heatmap', { window: sensorWindow });
+    const response = await api.post('/explain/heatmap', { window: sensorWindow, dataset });
     return response.data;
   } catch (error) {
     console.error('fetchHeatmap failed:', error);
@@ -54,9 +54,9 @@ export async function fetchHeatmap(sensorWindow) {
   }
 }
 
-export async function whatIfPredict(sensorWindow, modifiedSensors) {
+export async function whatIfPredict(sensorWindow, modifiedSensors, dataset = 'FD001') {
   try {
-    const response = await api.post('/whatif', { window: sensorWindow, modified_sensors: modifiedSensors });
+    const response = await api.post('/whatif', { window: sensorWindow, modified_sensors: modifiedSensors, dataset });
     return response.data;
   } catch (error) {
     console.error('whatIfPredict failed:', error);
@@ -84,9 +84,9 @@ export async function fetchFederatedResults() {
   }
 }
 
-export async function fetchInitialReading(engineId) {
+export async function fetchInitialReading(engineId, dataset = 'FD001') {
   try {
-    const response = await api.get('/stream/init', { params: { engine_id: engineId } });
+    const response = await api.get('/stream/init', { params: { engine_id: engineId, dataset } });
     return response.data;
   } catch (error) {
     console.error('fetchInitialReading failed:', error);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export default function useWebSocket(engineId, streamDelay) {
+export default function useWebSocket(engineId, streamDelay, dataset) {
   const socketRef = useRef(null);
   const [latestReading, setLatestReading] = useState(null);
   const [isConnected, setIsConnected] = useState(false);
@@ -12,17 +12,17 @@ export default function useWebSocket(engineId, streamDelay) {
   }, []);
 
   const startStream = useCallback(() => {
-    sendMessage({ action: 'start', engine_id: engineId, delay_ms: streamDelay });
-  }, [engineId, sendMessage, streamDelay]);
+    sendMessage({ action: 'start', engine_id: engineId, delay_ms: streamDelay, dataset });
+  }, [dataset, engineId, sendMessage, streamDelay]);
 
   const stopStream = useCallback(() => {
     sendMessage({ action: 'stop' });
   }, [sendMessage]);
 
   const resetStream = useCallback(() => {
-    sendMessage({ action: 'reset', engine_id: engineId });
+    sendMessage({ action: 'reset', engine_id: engineId, dataset });
     setLatestReading(null);
-  }, [engineId, sendMessage]);
+  }, [dataset, engineId, sendMessage]);
 
   useEffect(() => {
     const socket = new WebSocket('ws://localhost:8000/stream');
@@ -30,7 +30,7 @@ export default function useWebSocket(engineId, streamDelay) {
 
     socket.onopen = () => {
       setIsConnected(true);
-      socket.send(JSON.stringify({ action: 'start', engine_id: engineId, delay_ms: streamDelay }));
+      socket.send(JSON.stringify({ action: 'start', engine_id: engineId, delay_ms: streamDelay, dataset }));
     };
 
     socket.onmessage = (event) => {
@@ -54,7 +54,7 @@ export default function useWebSocket(engineId, streamDelay) {
       socket.close();
       socketRef.current = null;
     };
-  }, [engineId, streamDelay]);
+  }, [dataset, engineId, streamDelay]);
 
   return { latestReading, isConnected, startStream, stopStream, resetStream };
 }

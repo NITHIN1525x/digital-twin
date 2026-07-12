@@ -37,6 +37,7 @@ const SENSOR_COLORS = {
 
 const ANOMALY_THRESHOLD = 0.18;
 const DEFAULT_MAX_CYCLES = 220;
+const DATASETS = ['FD001', 'FD002', 'FD003', 'FD004'];
 
 const FALLBACK_FEDERATED_RESULTS = {
   centralized: { rmse: 12.43, nasaScore: 247.8, epochs: 80 },
@@ -62,7 +63,10 @@ const makeNominalReading = () => ({
 
 const equalImportance = () => Object.fromEntries(SENSOR_NAMES.map(s => [s, 1 / SENSOR_NAMES.length]));
 const zeroHeatmap = () => Array.from({ length: 30 }, () => SENSOR_NAMES.map(() => 0));
-const sensorOnly = (reading) => Object.fromEntries(SENSOR_NAMES.map(s => [s, reading.sensors[s]]));
+const sensorOnly = (reading) => ({
+  ...(reading.settings ?? {}),
+  ...(reading.sensors ?? {}),
+});
 const padWindow = (window) => {
   const readings = window.map(sensorOnly);
   const first = readings[0] ?? sensorOnly(makeNominalReading());
@@ -71,6 +75,7 @@ const padWindow = (window) => {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [selectedDataset, setSelectedDataset] = useState('FD001');
   const [selectedEngine, setSelectedEngine] = useState(0);
   const [streamDelay, setStreamDelay] = useState(600);
   const [_cycleIndex, setCycleIndex] = useState(0);
@@ -100,7 +105,7 @@ export default function App() {
   const [experiments, setExperiments] = useState(FALLBACK_EXPERIMENT_RUNS);
   const [federatedResults, setFederatedResults] = useState(FALLBACK_FEDERATED_RESULTS);
   const [maxCycles, setMaxCycles] = useState(DEFAULT_MAX_CYCLES);
-  const { latestReading, isConnected, startStream, stopStream, resetStream: resetBackendStream } = useWebSocket(selectedEngine, streamDelay);
+  const { latestReading, isConnected, startStream, stopStream, resetStream: resetBackendStream } = useWebSocket(selectedEngine, streamDelay, selectedDataset);
 
   const isStreaming = isConnected;
   const engineLife = { length: maxCycles };
@@ -126,6 +131,9 @@ export default function App() {
   // Process a new reading
   const processReading = useCallback((reading) => {
     setCurrentReading(reading);
+    if (reading?.max_cycles) {
+      setMaxCycles(reading.max_cycles);
+    }
 
     // Update sensor history (keep last 60 points)
     setSensorHistory(prev => {
@@ -169,10 +177,10 @@ export default function App() {
 
     setIsLoadingPrediction(true);
     Promise.all([
-      predictRUL(apiWindow),
-      predictAnomaly(apiWindow),
-      explainSensors(apiWindow),
-      fetchHeatmap(apiWindow),
+      predictRUL(apiWindow, selectedDataset),
+      predictAnomaly(apiWindow, selectedDataset),
+      explainSensors(apiWindow, selectedDataset),
+      fetchHeatmap(apiWindow, selectedDataset),
     ]).then(async ([rulResult, anomalyResult, importanceResult, heatmapResult]) => {
       const rul = rulResult?.rul_mean ?? fallbackRul;
       const uncertainty = rulResult?.rul_std ?? 5;
@@ -187,7 +195,7 @@ export default function App() {
     }).finally(() => {
       setIsLoadingPrediction(false);
     });
-  }, [isBackendOnline, maxCycles, mcDropoutActive]);
+  }, [isBackendOnline, maxCycles, mcDropoutActive, selectedDataset]);
 
   const resetStream = useCallback(() => {
     resetBackendStream();
@@ -196,6 +204,7 @@ export default function App() {
     setCurrentReading(null);
     sensorWindowRef.current = [];
     setSensorWindow([]);
+    setMaxCycles(DEFAULT_MAX_CYCLES);
   }, [resetBackendStream]);
 
   // Init on engine change
@@ -206,11 +215,11 @@ export default function App() {
     sensorWindowRef.current = [];
     setSensorWindow([]);
     const loadInitial = async () => {
-      const reading = isBackendOnline ? await fetchInitialReading(selectedEngine) : null;
+      const reading = isBackendOnline ? await fetchInitialReading(selectedEngine, selectedDataset) : null;
       processReading(reading ?? makeNominalReading());
     };
     loadInitial();
-  }, [selectedEngine, isBackendOnline, processReading, stopStream]);
+  }, [selectedDataset, selectedEngine, isBackendOnline, processReading, stopStream]);
 
   useEffect(() => {
     const checkHealth = async () => {
@@ -291,6 +300,18 @@ export default function App() {
         </div>
         <div className="header-right">
           <div className="engine-selector">
+            <span className="engine-sel-label">Dataset:</span>
+            {DATASETS.map(ds => (
+              <button
+                key={ds}
+                className={`engine-btn${selectedDataset === ds ? ' active' : ''}`}
+                onClick={() => setSelectedDataset(ds)}
+              >
+                {ds}
+              </button>
+            ))}
+          </div>
+          <div className="engine-selector">
             <span className="engine-sel-label">Engine:</span>
             {[0, 1, 2, 3, 4].map(i => (
               <button
@@ -329,7 +350,7 @@ export default function App() {
         <div className="stream-info">
           <span className={`stream-dot${isStreaming ? ' streaming' : ''}`} />
           <span className="stream-label">
-            {isStreaming ? 'STREAMING LIVE' : 'PAUSED'} — Engine {selectedEngine + 1} · Cycle {currentReading?.cycle ?? 0}/{engineLife.length} · RUL: {Math.round(displayRUL)} cycles
+            {isStreaming ? 'STREAMING LIVE' : 'PAUSED'} — {currentReading?.dataset ?? selectedDataset} · Engine {selectedEngine + 1} · Cycle {currentReading?.cycle ?? 0}/{engineLife.length} · RUL: {Math.round(displayRUL)} cycles
           </span>
         </div>
         <div className="stream-actions">
@@ -728,7 +749,7 @@ export default function App() {
                 onUpdate={async (s) => {
                   setWhatifSensors(s);
                   const modifiedSensors = Object.fromEntries(SENSOR_NAMES.filter(key => s[key] !== currentReading?.sensors?.[key]).map(key => [key, s[key]]));
-                  const result = isBackendOnline ? await whatIfPredict(padWindow(sensorWindow.length ? sensorWindow : [currentReading ?? makeNominalReading()]), modifiedSensors) : null;
+                  const result = isBackendOnline ? await whatIfPredict(padWindow(sensorWindow.length ? sensorWindow : [currentReading ?? makeNominalReading()]), modifiedSensors, selectedDataset) : null;
                   const fallbackRul = Math.max(0, Math.min(125, maxCycles - (currentReading?.cycle ?? 1)));
                   const nextRul = result?.rul_mean ?? fallbackRul;
                   const nextAnomaly = result?.anomaly_score ?? 0.05;

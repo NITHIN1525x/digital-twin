@@ -36,19 +36,27 @@ def engine_split(units: np.ndarray, val_ratio: float = 0.2) -> tuple[np.ndarray,
 
 def main() -> None:
     project_root = default_project_root()
-    parser = argparse.ArgumentParser(description="Train first FD001 RUL baseline model.")
-    parser.add_argument("--data", type=Path, default=project_root / "data" / "processed" / "fd001_windows.npz")
-    parser.add_argument("--model-out", type=Path, default=project_root / "models" / "rul_baseline_fd001.joblib")
-    parser.add_argument("--metrics-out", type=Path, default=project_root / "models" / "rul_baseline_fd001_metrics.json")
+    parser = argparse.ArgumentParser(description="Train C-MAPSS RUL baseline model.")
+    parser.add_argument("--dataset", choices=["FD001", "FD002", "FD003", "FD004"], default="FD001")
+    parser.add_argument("--data", type=Path, default=None)
+    parser.add_argument("--model-out", type=Path, default=None)
+    parser.add_argument("--metrics-out", type=Path, default=None)
     args = parser.parse_args()
+    dataset_name = args.dataset.upper()
+    dataset_key = dataset_name.lower()
+    data_path = args.data or project_root / "data" / "processed" / f"{dataset_key}_windows.npz"
+    model_out = args.model_out or project_root / "models" / f"rul_baseline_{dataset_key}.joblib"
+    metrics_out = args.metrics_out or project_root / "models" / f"rul_baseline_{dataset_key}_metrics.json"
 
-    dataset = np.load(args.data, allow_pickle=True)
+    dataset = np.load(data_path, allow_pickle=True)
     x_train = dataset["X_train"]
     y_train = dataset["y_train"]
     train_units = dataset["train_units"]
     x_test = dataset["X_test"]
     y_test = dataset["y_test"]
     sensor_names = [str(sensor) for sensor in dataset["sensor_names"]]
+    feature_source = dataset["feature_names"] if "feature_names" in dataset.files else dataset["sensor_names"]
+    feature_names = [str(feature) for feature in feature_source]
 
     train_mask, val_mask = engine_split(train_units)
     x_fit = flatten_windows(x_train[train_mask])
@@ -72,7 +80,7 @@ def main() -> None:
 
     metrics = {
         "model": "HistGradientBoostingRegressor baseline",
-        "dataset": "FD001",
+        "dataset": dataset_name,
         "window_size": int(x_train.shape[1]),
         "features": int(x_train.shape[2]),
         "train_windows": int(train_mask.sum()),
@@ -83,16 +91,18 @@ def main() -> None:
         "test_rmse": round(rmse(y_test, test_pred), 4),
         "test_nasa_score": round(nasa_score(y_test, test_pred), 4),
         "sensor_names": sensor_names,
+        "feature_names": feature_names,
     }
 
-    args.model_out.parent.mkdir(parents=True, exist_ok=True)
+    model_out.parent.mkdir(parents=True, exist_ok=True)
     bundle = {
         "model": model,
         "metrics": metrics,
         "sensor_names": sensor_names,
+        "feature_names": feature_names,
     }
-    joblib.dump(bundle, args.model_out)
-    args.metrics_out.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    joblib.dump(bundle, model_out)
+    metrics_out.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
     print(json.dumps(metrics, indent=2))
 
 

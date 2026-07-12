@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 
 class SensorWindowRequest(BaseModel):
     window: list[dict[str, float]] = Field(..., min_length=1)
+    dataset: str = "FD001"
 
 
 class RiskRequest(BaseModel):
@@ -13,6 +14,7 @@ class RiskRequest(BaseModel):
 class WhatIfRequest(BaseModel):
     window: list[dict[str, float]] = Field(..., min_length=1)
     modified_sensors: dict[str, float] = Field(default_factory=dict)
+    dataset: str = "FD001"
 
 
 class RULResponse(BaseModel):

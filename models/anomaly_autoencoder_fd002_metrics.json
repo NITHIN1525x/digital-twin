@@ -1,0 +1,41 @@
+{
+  "model": "Conv1D Autoencoder",
+  "dataset": "FD002",
+  "healthy_rul_min": 100.0,
+  "healthy_windows": 27759,
+  "test_windows": 259,
+  "threshold_percentile": 95,
+  "reconstruction_threshold": 0.10470593,
+  "healthy_error_mean": 0.0714253,
+  "test_error_mean": 0.08178516,
+  "test_score_mean": 0.1406,
+  "test_score_p95": 0.1821,
+  "degraded_detection_rate_at_0.18": 0.0656,
+  "normal_false_positive_rate_at_0.18": 0.0707,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.1296111
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.0879718
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.0782288
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.0757844
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.0732793
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.0719392
+    }
+  ]
+}

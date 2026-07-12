@@ -14,7 +14,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
-from app.cmapss import preprocess_fd001
+from app.cmapss import DATASETS, preprocess_all, preprocess_dataset
 
 
 def main() -> None:
@@ -22,9 +22,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Preprocess NASA C-MAPSS data into model-ready windows.")
     parser.add_argument("--raw-dir", type=Path, default=project_root / "data" / "raw" / "CMaps")
     parser.add_argument("--processed-dir", type=Path, default=project_root / "data" / "processed")
+    parser.add_argument(
+        "--dataset",
+        choices=[*DATASETS, "all"],
+        default="all",
+        help="Dataset subset to preprocess. Use 'all' for FD001-FD004.",
+    )
     args = parser.parse_args()
 
-    metadata = preprocess_fd001(args.raw_dir, args.processed_dir)
+    if args.dataset == "all":
+        metadata = preprocess_all(args.raw_dir, args.processed_dir)
+    else:
+        metadata = preprocess_dataset(args.raw_dir, args.processed_dir, args.dataset)
+
     print(json.dumps(metadata, indent=2))
 
 

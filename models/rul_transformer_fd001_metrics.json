@@ -1,0 +1,106 @@
+{
+  "model": "TemporalTransformerRUL",
+  "dataset": "FD001",
+  "best_epoch": 10,
+  "epochs": 10,
+  "batch_size": 256,
+  "lr": 0.001,
+  "device": "cpu",
+  "window_size": 30,
+  "features": 14,
+  "train_windows": 16138,
+  "val_windows": 4493,
+  "test_windows": 100,
+  "val_rmse": 12.9919,
+  "val_nasa_score": 11024.0312,
+  "test_rmse": 14.4074,
+  "test_nasa_score": 368.3201,
+  "sensor_names": [
+    "s2",
+    "s3",
+    "s4",
+    "s7",
+    "s8",
+    "s9",
+    "s11",
+    "s12",
+    "s13",
+    "s14",
+    "s15",
+    "s17",
+    "s20",
+    "s21"
+  ],
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 764.611502,
+      "val_rmse": 89.9848,
+      "val_nasa_score": 15595306.0,
+      "lr": 0.00097553
+    },
+    {
+      "epoch": 2,
+      "train_loss": 649.220115,
+      "val_rmse": 73.4734,
+      "val_nasa_score": 3567427.5,
+      "lr": 0.00090451
+    },
+    {
+      "epoch": 3,
+      "train_loss": 480.562825,
+      "val_rmse": 51.4841,
+      "val_nasa_score": 427196.5,
+      "lr": 0.00079389
+    },
+    {
+      "epoch": 4,
+      "train_loss": 294.458216,
+      "val_rmse": 28.0801,
+      "val_nasa_score": 47244.9219,
+      "lr": 0.00065451
+    },
+    {
+      "epoch": 5,
+      "train_loss": 129.947251,
+      "val_rmse": 16.5291,
+      "val_nasa_score": 20987.0078,
+      "lr": 0.0005
+    },
+    {
+      "epoch": 6,
+      "train_loss": 88.840714,
+      "val_rmse": 13.2915,
+      "val_nasa_score": 17028.7715,
+      "lr": 0.00034549
+    },
+    {
+      "epoch": 7,
+      "train_loss": 81.955439,
+      "val_rmse": 13.3641,
+      "val_nasa_score": 12291.6533,
+      "lr": 0.00020611
+    },
+    {
+      "epoch": 8,
+      "train_loss": 77.824606,
+      "val_rmse": 14.6464,
+      "val_nasa_score": 13430.1641,
+      "lr": 9.549e-05
+    },
+    {
+      "epoch": 9,
+      "train_loss": 77.000611,
+      "val_rmse": 13.6491,
+      "val_nasa_score": 11650.9277,
+      "lr": 2.447e-05
+    },
+    {
+      "epoch": 10,
+      "train_loss": 76.57124,
+      "val_rmse": 12.9919,
+      "val_nasa_score": 11024.0312,
+      "lr": 0.0
+    }
+  ]
+}
