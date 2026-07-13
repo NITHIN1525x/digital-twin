@@ -1,7 +1,8 @@
 import axios from 'axios';
+import { API_ORIGIN } from './config';
 
 const api = axios.create({
-  baseURL: 'http://localhost:8000',
+  baseURL: API_ORIGIN,
 });
 
 export async function predictRUL(sensorWindow, dataset = 'FD001') {
@@ -90,6 +91,16 @@ export async function fetchInitialReading(engineId, dataset = 'FD001') {
     return response.data;
   } catch (error) {
     console.error('fetchInitialReading failed:', error);
+    return null;
+  }
+}
+
+export async function fetchStreamReading(engineId, cycle, dataset = 'FD001') {
+  try {
+    const response = await api.get('/stream/reading', { params: { engine_id: engineId, cycle, dataset } });
+    return response.data;
+  } catch (error) {
+    console.error('fetchStreamReading failed:', error);
     return null;
   }
 }

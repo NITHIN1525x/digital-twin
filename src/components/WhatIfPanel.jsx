@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { SENSOR_NAMES, SENSOR_LABELS, SENSOR_RANGES } from '../data/simulation';
 
-export default function WhatIfPanel({ baseSensors, cycle, maxCycles, onUpdate }) {
+export default function WhatIfPanel({ baseSensors, cycle, maxCycles, onUpdate, sensorNames = SENSOR_NAMES }) {
   const [overrides, setOverrides] = useState({});
   const [results, setResults] = useState(null);
 
@@ -14,7 +14,11 @@ export default function WhatIfPanel({ baseSensors, cycle, maxCycles, onUpdate })
   useEffect(() => {
     const sensors = getSensors();
     onUpdate(sensors);
-  }, [overrides, baseSensors, cycle]);
+  }, [overrides, baseSensors, cycle, sensorNames]);
+
+  useEffect(() => {
+    setOverrides({});
+  }, [sensorNames]);
 
   useEffect(() => {
     const fallbackRul = Math.max(0, Math.min(125, maxCycles - cycle));
@@ -66,7 +70,7 @@ export default function WhatIfPanel({ baseSensors, cycle, maxCycles, onUpdate })
       )}
 
       <div className="whatif-sliders">
-        {SENSOR_NAMES.map(s => {
+        {sensorNames.map(s => {
           const [lo, hi] = SENSOR_RANGES[s];
           const base = baseSensors[s] ?? lo;
           const range30 = (hi - lo) * 0.5 + (hi - lo) * 0.1;

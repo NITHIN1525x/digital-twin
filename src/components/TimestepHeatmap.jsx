@@ -19,9 +19,9 @@ function valToColor(v) {
   }
 }
 
-export default function TimestepHeatmap({ heatmap }) {
+export default function TimestepHeatmap({ heatmap, sensorNames = SENSOR_NAMES }) {
   if (!heatmap?.length) return null;
-  const cols = SENSOR_NAMES.length; // 14
+  const cols = sensorNames.length;
 
   return (
     <div className="panel">
@@ -33,7 +33,7 @@ export default function TimestepHeatmap({ heatmap }) {
         <div style={{ display: 'grid', gridTemplateColumns: `36px repeat(${cols}, 1fr)`, gap: 1, minWidth: 480 }}>
           {/* Header row */}
           <div style={{ fontSize: 8, color: '#3d5a70', padding: '2px 0', textAlign: 'right', paddingRight: 4 }}>T↓</div>
-          {SENSOR_NAMES.map(s => (
+          {sensorNames.map(s => (
             <div key={s} style={{ fontSize: 8, color: '#6b8aaa', textAlign: 'center', fontFamily: 'monospace', padding: '1px 0' }}>
               {s}
             </div>
@@ -44,13 +44,13 @@ export default function TimestepHeatmap({ heatmap }) {
               <div key={`t${t}`} style={{ fontSize: 8, color: '#3d5a70', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: 4, fontFamily: 'monospace' }}>
                 {t + 1}
               </div>
-              {row.map((val, s) => (
+              {row.slice(0, cols).map((val, s) => (
                 <div key={`${t}-${s}`} style={{
                   height: 10,
                   background: valToColor(val),
                   borderRadius: 1,
                   opacity: 0.85 + val * 0.15,
-                }} title={`T${t+1} ${SENSOR_NAMES[s]}: ${val.toFixed(3)}`} />
+                }} title={`T${t+1} ${sensorNames[s]}: ${val.toFixed(3)}`} />
               ))}
             </div>
           ))}

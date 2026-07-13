@@ -12,6 +12,7 @@ import {
   COMPONENT_SENSORS,
   COMPONENT_LABELS,
   SENSOR_RANGES,
+  getDatasetSensors,
 } from './data/simulation';
 import {
   predictRUL,
@@ -24,15 +25,18 @@ import {
   fetchFederatedResults,
   fetchInitialReading,
 } from './api/client';
+import { API_ORIGIN } from './api/config';
 import useWebSocket from './hooks/useWebSocket';
 import './styles/app.css';
 
 // Sensor chart colors
 const SENSOR_COLORS = {
+  s1: '#38bdf8',
   s2: '#00d4ff', s3: '#00b4e0', s4: '#22c55e', s7: '#86efac',
-  s8: '#f59e0b', s9: '#fbbf24', s11: '#a855f7', s12: '#c084fc',
-  s13: '#ef4444', s14: '#f87171', s15: '#06b6d4', s17: '#67e8f9',
-  s20: '#fb923c', s21: '#fdba74',
+  s5: '#84cc16', s6: '#65a30d', s8: '#f59e0b', s9: '#fbbf24',
+  s10: '#eab308', s11: '#a855f7', s12: '#c084fc', s13: '#ef4444',
+  s14: '#f87171', s15: '#06b6d4', s16: '#0891b2', s17: '#67e8f9',
+  s18: '#fb7185', s19: '#f472b6', s20: '#fb923c', s21: '#fdba74',
 };
 
 const ANOMALY_THRESHOLD = 0.18;
@@ -53,23 +57,24 @@ const FALLBACK_EXPERIMENT_RUNS = [
   { id: 'run_005', model: 'SOTA BiLSTM-Att',        valRmse: 11.40, nasaScore: 216.0, trainLoss: null,   lr: null, window: 30, layers: 6 },
 ];
 
-const makeNominalReading = () => ({
+const makeNominalReading = (dataset = 'FD001') => ({
   cycle: 1,
-  sensors: Object.fromEntries(SENSOR_NAMES.map(s => {
+  dataset,
+  sensors: Object.fromEntries(getDatasetSensors(dataset).map(s => {
     const [lo, hi] = SENSOR_RANGES[s];
     return [s, (lo + hi) / 2];
   })),
 });
 
-const equalImportance = () => Object.fromEntries(SENSOR_NAMES.map(s => [s, 1 / SENSOR_NAMES.length]));
-const zeroHeatmap = () => Array.from({ length: 30 }, () => SENSOR_NAMES.map(() => 0));
+const equalImportance = (sensorNames = SENSOR_NAMES) => Object.fromEntries(sensorNames.map(s => [s, 1 / sensorNames.length]));
+const zeroHeatmap = (sensorNames = SENSOR_NAMES) => Array.from({ length: 30 }, () => sensorNames.map(() => 0));
 const sensorOnly = (reading) => ({
   ...(reading.settings ?? {}),
   ...(reading.sensors ?? {}),
 });
-const padWindow = (window) => {
+const padWindow = (window, dataset = 'FD001') => {
   const readings = window.map(sensorOnly);
-  const first = readings[0] ?? sensorOnly(makeNominalReading());
+  const first = readings[0] ?? sensorOnly(makeNominalReading(dataset));
   return [...Array.from({ length: Math.max(0, 30 - readings.length) }, () => ({ ...first })), ...readings].slice(-30);
 };
 
@@ -105,9 +110,8 @@ export default function App() {
   const [experiments, setExperiments] = useState(FALLBACK_EXPERIMENT_RUNS);
   const [federatedResults, setFederatedResults] = useState(FALLBACK_FEDERATED_RESULTS);
   const [maxCycles, setMaxCycles] = useState(DEFAULT_MAX_CYCLES);
-  const { latestReading, isConnected, startStream, stopStream, resetStream: resetBackendStream } = useWebSocket(selectedEngine, streamDelay, selectedDataset);
-
-  const isStreaming = isConnected;
+  const { latestReading, isStreaming, startStream, stopStream, resetStream: resetBackendStream } = useWebSocket(selectedEngine, streamDelay, selectedDataset);
+  const activeSensorNames = getDatasetSensors(selectedDataset);
   const engineLife = { length: maxCycles };
 
   // Compute component health from sensor importance and current sensor values
@@ -138,7 +142,7 @@ export default function App() {
     // Update sensor history (keep last 60 points)
     setSensorHistory(prev => {
       const next = {};
-      for (const s of SENSOR_NAMES) {
+      for (const s of activeSensorNames) {
         const arr = [...(prev[s] ?? []), { cycle: reading.cycle, value: reading.sensors[s] }];
         next[s] = arr.slice(-60);
       }
@@ -146,7 +150,7 @@ export default function App() {
     });
 
     const previousWindow = [...sensorWindowRef.current, reading].slice(-30);
-    const apiWindow = padWindow(previousWindow);
+    const apiWindow = padWindow(previousWindow, selectedDataset);
     sensorWindowRef.current = previousWindow;
     setSensorWindow(previousWindow);
 
@@ -168,10 +172,10 @@ export default function App() {
     };
 
     const fallbackRul = Math.max(0, Math.min(125, maxCycles - reading.cycle));
-    const fallbackImportance = equalImportance();
+    const fallbackImportance = equalImportance(activeSensorNames);
 
     if (!isBackendOnline) {
-      applyPrediction(fallbackRul, 5, 0.05, 0.1, fallbackImportance, zeroHeatmap());
+      applyPrediction(fallbackRul, 5, 0.05, 0.1, fallbackImportance, zeroHeatmap(activeSensorNames));
       return;
     }
 
@@ -188,14 +192,14 @@ export default function App() {
       const riskResult = await predictRisk(rul, anomaly);
       const prob = riskResult?.failure_probability ?? 0.1;
       const importance = importanceResult?.importance ?? fallbackImportance;
-      const nextHeatmap = heatmapResult?.heatmap ?? zeroHeatmap();
+      const nextHeatmap = heatmapResult?.heatmap ?? zeroHeatmap(activeSensorNames);
       applyPrediction(rul, uncertainty, anomaly, prob, importance, nextHeatmap);
     }).catch(() => {
-      applyPrediction(fallbackRul, 5, 0.05, 0.1, fallbackImportance, zeroHeatmap());
+      applyPrediction(fallbackRul, 5, 0.05, 0.1, fallbackImportance, zeroHeatmap(activeSensorNames));
     }).finally(() => {
       setIsLoadingPrediction(false);
     });
-  }, [isBackendOnline, maxCycles, mcDropoutActive, selectedDataset]);
+  }, [activeSensorNames, isBackendOnline, maxCycles, mcDropoutActive, selectedDataset]);
 
   const resetStream = useCallback(() => {
     resetBackendStream();
@@ -216,7 +220,7 @@ export default function App() {
     setSensorWindow([]);
     const loadInitial = async () => {
       const reading = isBackendOnline ? await fetchInitialReading(selectedEngine, selectedDataset) : null;
-      processReading(reading ?? makeNominalReading());
+      processReading(reading ?? makeNominalReading(selectedDataset));
     };
     loadInitial();
   }, [selectedDataset, selectedEngine, isBackendOnline, processReading, stopStream]);
@@ -224,7 +228,7 @@ export default function App() {
   useEffect(() => {
     const checkHealth = async () => {
       try {
-        const response = await fetch('http://localhost:8000/health');
+        const response = await fetch(`${API_ORIGIN}/health`);
         setIsBackendOnline(response.ok);
       } catch (error) {
         console.error('Backend health check failed:', error);
@@ -542,7 +546,7 @@ export default function App() {
                 Live Sensor Telemetry (Real-time Stream)
               </div>
               <div className="sensor-mini-grid">
-                {SENSOR_NAMES.slice(0, 6).map(s => (
+                {activeSensorNames.slice(0, 6).map(s => (
                   <SensorChart key={s} sensorKey={s} data={sensorHistory[s] ?? []} color={SENSOR_COLORS[s]} height={72} />
                 ))}
               </div>
@@ -642,10 +646,10 @@ export default function App() {
           <div className="panel sensors-full-panel">
             <div className="panel-title">
               <span className="panel-icon">📈</span>
-              Live Sensor Telemetry — All 14 Active Sensors (s1,s5,s6,s10,s16,s18,s19 removed — near-zero variance)
+              Live Sensor Telemetry — {selectedDataset} Active Sensors ({activeSensorNames.length})
             </div>
             <div className="sensors-grid">
-              {SENSOR_NAMES.map(s => (
+              {activeSensorNames.map(s => (
                 <SensorChart key={s} sensorKey={s} data={sensorHistory[s] ?? []} color={SENSOR_COLORS[s]} height={110} />
               ))}
             </div>
@@ -664,7 +668,7 @@ export default function App() {
                   </tr>
                 </thead>
                 <tbody>
-                  {SENSOR_NAMES.map(s => {
+                  {activeSensorNames.map(s => {
                     const [lo, hi] = SENSOR_RANGES[s];
                     const cur = currentReading?.sensors[s] ?? lo;
                     const mid = (lo + hi) / 2;
@@ -701,8 +705,8 @@ export default function App() {
         {/* ═══════════ XAI TAB ═══════════ */}
         {activeTab === 'xai' && (
           <div className="xai-layout">
-            <ImportanceChart importance={displayImportance} />
-            <TimestepHeatmap heatmap={heatmap} />
+            <ImportanceChart importance={displayImportance} sensorNames={activeSensorNames} />
+            <TimestepHeatmap heatmap={heatmap} sensorNames={activeSensorNames} />
             <div className="panel">
               <div className="panel-title"><span className="panel-icon">📚</span>XAI Methods — Technical Details</div>
               <div className="xai-methods">
@@ -748,13 +752,13 @@ export default function App() {
                 maxCycles={engineLife.length}
                 onUpdate={async (s) => {
                   setWhatifSensors(s);
-                  const modifiedSensors = Object.fromEntries(SENSOR_NAMES.filter(key => s[key] !== currentReading?.sensors?.[key]).map(key => [key, s[key]]));
-                  const result = isBackendOnline ? await whatIfPredict(padWindow(sensorWindow.length ? sensorWindow : [currentReading ?? makeNominalReading()]), modifiedSensors, selectedDataset) : null;
+                  const modifiedSensors = Object.fromEntries(activeSensorNames.filter(key => s[key] !== currentReading?.sensors?.[key]).map(key => [key, s[key]]));
+                  const result = isBackendOnline ? await whatIfPredict(padWindow(sensorWindow.length ? sensorWindow : [currentReading ?? makeNominalReading(selectedDataset)], selectedDataset), modifiedSensors, selectedDataset) : null;
                   const fallbackRul = Math.max(0, Math.min(125, maxCycles - (currentReading?.cycle ?? 1)));
                   const nextRul = result?.rul_mean ?? fallbackRul;
                   const nextAnomaly = result?.anomaly_score ?? 0.05;
                   const nextProb = result?.failure_probability ?? 0.1;
-                  const nextImportance = result?.importance ?? equalImportance();
+                  const nextImportance = result?.importance ?? equalImportance(activeSensorNames);
                   setWhatifRUL(nextRul);
                   setWhatifAnomaly(nextAnomaly);
                   setWhatifProb(nextProb);
@@ -762,6 +766,7 @@ export default function App() {
                   window.dispatchEvent(new CustomEvent('whatif-results', { detail: { rul: nextRul, anomaly: nextAnomaly, prob: nextProb } }));
                   setWhatifActive(true);
                 }}
+                sensorNames={activeSensorNames}
               />
             </div>
             <div className="whatif-right">
@@ -798,7 +803,7 @@ export default function App() {
                     </div>
                   </div>
                 </div>
-                <ImportanceChart importance={whatifImportance} title="Integrated Gradients — What-If Sensor Attribution" />
+                <ImportanceChart importance={whatifImportance} title="Integrated Gradients — What-If Sensor Attribution" sensorNames={activeSensorNames} />
               </div>
             </div>
           </div>

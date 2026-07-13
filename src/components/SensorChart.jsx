@@ -15,8 +15,10 @@ export default function SensorChart({ sensorKey, data, color = '#00aaff', height
   const points = data.map((d, i) => {
     const x = data.length > 1 ? (i / (data.length - 1)) * width : 0;
     const y = plotHeight - ((d.value - yMin) / (yMax - yMin || 1)) * plotHeight;
-    return `${x},${y}`;
-  }).join(' ');
+    return { x, y };
+  });
+  const pointString = points.map(point => `${point.x},${point.y}`).join(' ');
+  const latestPoint = points[points.length - 1];
 
   return (
     <div className="sensor-chart-card">
@@ -40,13 +42,22 @@ export default function SensorChart({ sensorKey, data, color = '#00aaff', height
           {[0.25, 0.5, 0.75].map(t => (
             <line key={t} x1="0" y1={plotHeight * t} x2={width} y2={plotHeight * t} stroke="#0d2035" strokeDasharray="3 3" />
           ))}
-          {points && (
+          {pointString && data.length > 1 && (
             <polyline
-              points={points}
+              points={pointString}
               fill="none"
               stroke={`url(#grad-${sensorKey})`}
               strokeWidth="1.8"
               vectorEffect="non-scaling-stroke"
+            />
+          )}
+          {latestPoint && (
+            <circle
+              cx={latestPoint.x}
+              cy={latestPoint.y}
+              r={data.length > 1 ? 2.4 : 4}
+              fill={color}
+              opacity="0.95"
             />
           )}
         </svg>

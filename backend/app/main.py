@@ -94,6 +94,15 @@ async def stream_init(engine_id: int = Query(0, ge=0), dataset: str = Query("FD0
     return initial_reading(engine_id, dataset)
 
 
+@app.get("/stream/reading")
+async def stream_reading(
+    engine_id: int = Query(0, ge=0),
+    cycle: int = Query(1, ge=1),
+    dataset: str = Query("FD001"),
+) -> dict:
+    return engine_reading(engine_id, cycle, dataset)
+
+
 @app.get("/datasets")
 async def datasets() -> list[dict]:
     processed_dir = Path(__file__).resolve().parents[2] / "data" / "processed"
@@ -238,7 +247,7 @@ async def federated() -> dict:
 @app.websocket("/stream")
 async def stream(websocket: WebSocket) -> None:
     await websocket.accept()
-    state = {"dataset": "FD001", "engine_id": 0, "cycle": 1, "delay_ms": 600, "running": True}
+    state = {"dataset": "FD001", "engine_id": 0, "cycle": 1, "delay_ms": 600, "running": False}
 
     async def sender() -> None:
         while True:
